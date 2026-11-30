@@ -319,6 +319,18 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
   #ficheAdd{position:sticky;bottom:0;z-index:2;margin:4px -16px 0;border-radius:0;padding-block:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 16px rgb(43 33 48 / .12)}
   #ficheAdd:disabled{opacity:1;background:color-mix(in srgb,var(--accent) 45%,var(--surface))}
 }
+/* Parfum de la semaine (style aquarelle) */
+.alaune{padding:8px 0 4px}
+.alaune .box{background:#fbf3e6;border-radius:22px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);overflow:hidden;min-height:250px}
+.alaune .txtz{padding:30px 34px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.alaune .eb{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:#a06a1c;font-weight:600;margin:0}
+.alaune h2{margin:0;font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.08}
+.alaune .notes{font-size:.86rem;color:#8a6a3e}
+.alaune .txtz p.txt{margin:2px 0 8px;line-height:1.6;max-width:52ch}
+.alaune .btn{align-self:flex-start}
+.alaune .ill{position:relative;min-height:220px}
+.alaune .ill svg,.alaune .ill img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+@media (max-width:720px){.alaune .box{grid-template-columns:1fr}.alaune .ill{order:-1;min-height:170px}.alaune .txtz{padding:22px 22px 26px}}
 </style>
 
 <header>
@@ -344,6 +356,19 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
       <div class="candle" style="--wax:#d9cbe6"><div class="jar"></div><div class="label">Lavande</div><div class="wick"></div><div class="flame"></div></div>
     </div>
   </div>
+
+  <section class="alaune" id="alaune" hidden>
+    <div class="wrap"><div class="box">
+      <div class="txtz">
+        <p class="eb" data-t="alaune_titre">Le parfum de la semaine</p>
+        <h2 id="alNom"></h2>
+        <div class="notes" id="alNotes"></div>
+        <p class="txt" id="alDesc"></p>
+        <a class="btn primary" href="#boutique" id="alBtn">Commander dans ce parfum</a>
+      </div>
+      <div class="ill" id="alIll" aria-hidden="true"></div>
+    </div></div>
+  </section>
 
   <section id="boutique">
     <div class="wrap">
@@ -666,7 +691,7 @@ function voir(id){
       ${p.options.length?`<label class="f choix">Format
         <select id="choixFormat">${p.options.map(o=>`<option value="${esc(o.label)}">${esc(o.label)} — ${fmt(o.prix)}</option>`).join("")}</select></label>`:""}
       ${auChoix()?`<div class="f choix"><span>Parfums et quantités</span>
-        <div class="pqlist" id="pqList">${parfums.map(x=>{ const n=0; return `
+        <div class="pqlist" id="pqList">${parfums.map(x=>{ const n=parfumVedette&&norm(x.nom)===norm(parfumVedette)&&window.__vedetteChoisie?1:0; return `
           <div class="pq${n?" on":""}" data-pn="${esc(x.nom)}">
             <div class="pqn">${esc(x.nom)}${x.notes||x.description?`<small>${esc(x.notes||x.description)}</small>`:""}</div>
             <div class="qty"><button type="button" data-pq="-1" aria-label="Retirer un ${esc(x.nom)}">−</button><span>${n}</span><button type="button" data-pq="1" aria-label="Ajouter un ${esc(x.nom)}">+</button></div>
@@ -981,7 +1006,44 @@ async function chargerParfums(){
     if(!rows.length||!("disponible" in rows[0])) return;
     parfums=rows.filter(p=>p.nom && !/^(non|no|0|false|faux)$/i.test(p.disponible||"oui"));
     rendreParfums(); rendreGrille(); rendrePanier();
+    rendreALaUne(rows);
   }catch(e){}
+}
+
+/* ---------- Parfum de la semaine ----------
+   Onglet Parfums : la case « à la une » cochée désigne le parfum mis en avant.
+   Rien de coché → le site en choisit un chaque lundi, à tour de rôle parmi les parfums disponibles.
+   Colonne « illustration » (facultative) : une photo remplace le dessin. */
+let parfumVedette="";
+const OUI = v => /^(true|vrai|oui|yes|x|1)$/i.test(String(v||"").trim());
+function illustrationFamille(f){
+  const fond=(a,b,c)=>`<rect width="300" height="240" fill="#fbf3e6"/><circle cx="175" cy="118" r="98" fill="${a}" opacity=".75"/><circle cx="105" cy="168" r="60" fill="${b}" opacity=".8"/><circle cx="232" cy="58" r="42" fill="${c}" opacity=".6"/>`;
+  const fleur=(x,y,r,c,cc)=>`<g fill="${c}" stroke="#d9c3a0" stroke-width="1">${[0,72,144,216,288].map(a=>`<ellipse cx="${x}" cy="${y-r}" rx="${r*.62}" ry="${r}" transform="rotate(${a} ${x} ${y})"/>`).join("")}</g><circle cx="${x}" cy="${y}" r="${r*.5}" fill="${cc}"/>`;
+  const feuille=(x,y,a,c,l=34)=>`<path d="M${x} ${y}q${l*.45} -${l*.35} ${l} 0q-${l*.55} ${l*.35} -${l} 0z" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`;
+  const brin=(x,y,a,c)=>`<g transform="rotate(${a} ${x} ${y})"><path d="M${x} ${y}v-120" stroke="#7d9a6a" stroke-width="3"/>${[0,1,2,3,4,5,6].map(i=>`<ellipse cx="${x+(i%2?6:-6)}" cy="${y-60-i*9}" rx="5" ry="9" fill="${c}" transform="rotate(${i%2?25:-25} ${x} ${y-60-i*9})"/>`).join("")}${feuille(x,y-30,-150,"#93ad80",30)}</g>`;
+  const S={
+    Floral: fond("#ead7ea","#f3e4ee","#d9c2e0")+brin(120,215,-18,"#a48bc4")+brin(150,220,8,"#b59ad0")+fleur(205,165,16,"#fff7f2","#f0c35a")+fleur(80,95,11,"#fbe9f1","#e9b04a")+feuille(210,150,-60,"#93ad80"),
+    Gourmand: fond("#f3dcb4","#f7e6c8","#eecf9a")+`<g transform="rotate(-28 150 120)"><rect x="70" y="114" width="160" height="10" rx="5" fill="#4a3020"/><path d="M80 114q65-9 140 0" stroke="#6b4630" stroke-width="2" fill="none"/></g><g fill="#b9743a">${[[90,178,-20],[114,188,15],[103,165,40]].map(([x,y,a])=>`<ellipse cx="${x}" cy="${y}" rx="12" ry="7.5" transform="rotate(${a} ${x} ${y})"/>`).join("")}</g><g fill="#7a4a24" transform="translate(215 170)">${[0,45,90,135,180,225,270,315].map(a=>`<ellipse cx="0" cy="-11" rx="4" ry="11" transform="rotate(${a})"/>`).join("")}<circle r="4" fill="#e2b04a"/></g>`,
+    "Boisé": fond("#e3cfb3","#ecdcc6","#c9d3b4")+`<g transform="rotate(-12 150 140)"><rect x="70" y="140" width="150" height="26" rx="13" fill="#9a6b45"/><ellipse cx="220" cy="153" rx="10" ry="13" fill="#e8cfa6" stroke="#7a5233" stroke-width="2"/><ellipse cx="220" cy="153" rx="4" ry="6" fill="none" stroke="#a7825a"/></g>`+[[110,120,-120],[140,105,-70],[175,110,-30],[205,95,-80]].map(([x,y,a])=>feuille(x,y,a,"#6f8f5c",38)).join("")+`<path d="M95 128q60-30 125-30" stroke="#6b4a30" stroke-width="3" fill="none"/>`,
+    "Herbacé": fond("#d7e4cb","#e6eedc","#c2d6b0")+brin(115,220,-25,"#7d9a6a")+brin(150,225,0,"#8fae78")+brin(185,220,22,"#6f8f5c")+feuille(80,170,-40,"#a8c294")+feuille(210,180,-140,"#a8c294"),
+    "Musqué": fond("#e8e0ec","#f1ebf3","#ddd2e4")+[[130,140,22],[165,125,18],[150,165,20],[185,158,16],[115,170,15]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fffdfb" stroke="#d8cfe0"/>`).join("")+`<path d="M150 185v40" stroke="#8a7a6a" stroke-width="3"/>`+feuille(150,200,-150,"#a99bb5")+feuille(150,205,-30,"#a99bb5"),
+    Agrume: fond("#f6e3a6","#fbefc8","#f1d27a")+`<g transform="translate(130 140)"><circle r="44" fill="#f2a43a"/><circle r="38" fill="#ffd27a"/>${[0,45,90,135,180,225,270,315].map(a=>`<path d="M0 0L0 -34" stroke="#fff1cf" stroke-width="3" transform="rotate(${a})"/>`).join("")}<circle r="5" fill="#fff1cf"/></g><ellipse cx="210" cy="105" rx="34" ry="25" fill="#f4d84a" transform="rotate(-20 210 105)"/>`+feuille(225,140,-30,"#6f8f5c",40)+feuille(225,140,-80,"#83a26c",34)
+  };
+  return `<svg viewBox="0 0 300 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${S[f]||S.Floral}</svg>`;
+}
+function rendreALaUne(rows){
+  const sec=$("#alaune"); if(!sec) return;
+  if(!parfums.length){ sec.hidden=true; return }
+  let p=parfums.find(x=>OUI(x["a la une"]));
+  if(!p){ const semaine=Math.floor((Date.now()/864e5+3)/7); p=parfums[semaine%parfums.length] }   // change chaque lundi
+  parfumVedette=p.nom;
+  $("#alNom").textContent=p.nom;
+  $("#alNotes").textContent=[p.famille,p.notes].filter(Boolean).join(" · ");
+  $("#alDesc").textContent=p.description||"";
+  const photo=String(p.illustration||"").split(/[\s|,]+/).map(photoURL).filter(Boolean)[0];
+  $("#alBtn").onclick=()=>{ window.__vedetteChoisie=true };   // le parfum sera présélectionné dans la fiche de la bougie choisie
+  $("#alIll").innerHTML=photo?`<img src="${esc(photo)}" alt="" loading="lazy">`:illustrationFamille(p.famille);
+  sec.hidden=false;
 }
 function rendreParfums(){
   const sec=$("#parfums"), nav=$("#navParfums");
