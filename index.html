@@ -461,6 +461,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
   <div class="drawer-body" id="cartLines"></div>
   <div class="drawer-foot" id="cartFoot">
     <button type="button" class="vider" id="viderPanier">Vider le panier</button>
+    <div id="cartRemises"></div>
     <div class="subtot"><span>Sous-total</span><span id="cartSub">0,00 €</span></div>
     <div class="subtot" id="shipRow" hidden><span id="shipLabel">Frais d'envoi</span><span id="cartShip"></span></div>
     <p class="meta" id="shipHint" hidden style="margin:0"></p>
@@ -623,7 +624,10 @@ function prixEtOptions(p){
   const dims=[p.dimensions, autres.join(" · ")].map(x=>String(x||"").replace(/\s{2,}/g," · ").trim()).filter(Boolean).join(" · ");
   const base=num(p.prix);
   const prix=options.length ? Math.min(...options.map(o=>o.prix)) : base;
-  return {options, prix, dimensions:dims, aPartir: options.length>1 || /partir/i.test(p.prix||"")};
+  // Colonne « lot » : prix par lot, ex. « 3 pour 5 » = 3 articles (tous parfums confondus) pour 5 €
+  const ml=String(p.lot||"").replace(",",".").match(/(\d+)\s*(?:pour|=|:|à|a)\s*(\d+(?:\.\d{1,2})?)/i);
+  const lot = ml && +ml[1]>1 && +ml[2]>0 ? {n:+ml[1], prix:+ml[2]} : null;
+  return {options, prix, dimensions:dims, lot, aPartir: options.length>1 || /partir/i.test(p.prix||"")};
 }
 const prixAffiche = p => (p.aPartir?"À partir de ":"")+fmt(p.prix);
 const aChoisir = p => auChoix() || p.options.length>0;
@@ -713,6 +717,7 @@ function voir(id){
         ${p.duree?`<dt>Combustion</dt><dd>environ ${esc(p.duree)}</dd>`:""}
       </dl>
       <div class="row"><span class="price" id="fichePrix" style="font-size:1.3rem">${p.options.length?fmt(p.options[0].prix):fmt(p.prix)}</span><span class="meta">Fabriquée à la commande</span></div>
+      ${p.lot&&!p.options.length?`<p class="meta" style="margin:-4px 0 0;color:#3f7a4a;font-weight:600">Tarif lot : ${p.lot.n} pour ${fmt(p.lot.prix)} (parfums au choix)</p>`:""}
       <button class="btn primary" id="ficheAdd" data-add="${esc(p.id)}">Ajouter au panier</button>
       ${blocAvisFiche(p)}
     </div>`;
@@ -733,7 +738,7 @@ function majFiche(){
   if(!$("#pqList")){ b.textContent="Ajouter au panier"; return }
   const n=choixFiche().reduce((s,x)=>s+x.n,0);
   b.disabled=!n;
-  b.textContent = n ? `Ajouter ${n} au panier — ${fmt(n*prixFiche())}` : "Choisissez au moins un parfum";
+  b.textContent = n ? `Ajouter ${n} au panier — ${fmt(prixAvecLot(ficheP,n,prixFiche()))}` : "Choisissez au moins un parfum";
 }
 
 /* Galerie de la fiche */
@@ -764,7 +769,14 @@ function lignes(){
     return {k,p,q,parfum:parfum===undefined?p.parfum:parfum,format:o?o.label:"",prix:o?o.prix:p.prix};
   }).filter(Boolean);
 }
-function sousTotal(){ return lignes().reduce((s,l)=>s+l.q*l.prix,0) }
+/* Prix par lot : n articles du même produit (parfums mélangés) = prix du lot ; le reste au prix normal */
+const prixAvecLot = (p,q,prixU) => p.lot ? Math.floor(q/p.lot.n)*p.lot.prix + (q%p.lot.n)*prixU : q*prixU;
+function remisesLots(ls=lignes()){
+  const par={};
+  ls.filter(l=>l.p.lot && !l.format).forEach(l=>{ const r=par[l.p.id]||(par[l.p.id]={p:l.p,q:0,prix:l.prix}); r.q+=l.q });
+  return Object.values(par).map(r=>({p:r.p, montant:+(r.q*r.prix - prixAvecLot(r.p,r.q,r.prix)).toFixed(2)})).filter(r=>r.montant>0);
+}
+function sousTotal(){ const ls=lignes(); return ls.reduce((s,l)=>s+l.q*l.prix,0) - remisesLots(ls).reduce((s,r)=>s+r.montant,0) }
 function fraisLivraison(st){
   if(!/^Envoi/.test($("#oMode").value)) return null;          // retrait : pas de frais
   return CONFIG.LIVRAISON_OFFERTE>0 && st>=CONFIG.LIVRAISON_OFFERTE ? 0 : CONFIG.FRAIS_LIVRAISON;
@@ -773,6 +785,7 @@ function rendrePanier(){
   const ls=lignes(), n=ls.reduce((s,l)=>s+l.q,0), st=sousTotal(), fr=fraisLivraison(st);
   $("#cartCount").textContent=n;
   $("#cartSub").textContent=fmt(st);
+  $("#cartRemises").innerHTML=remisesLots(ls).map(r=>`<div class="subtot" style="color:#3f7a4a"><span>Tarif lot ${esc(r.p.nom.split("(")[0].trim())} (${r.p.lot.n} pour ${fmt(r.p.lot.prix)})</span><span>−${fmt(r.montant)}</span></div>`).join("");
   $("#shipRow").hidden = fr===null;
   if(fr!==null) $("#cartShip").textContent = fr===0 ? "Offerte" : fmt(fr);
   const reste=CONFIG.LIVRAISON_OFFERTE-st, hint=$("#shipHint");
@@ -808,6 +821,7 @@ function recap(){
   const ls=lignes();
   const st=sousTotal(), fr=fraisLivraison(st);
   return ls.map(({p,q,parfum,format,prix})=>`${q} × ${p.nom}${format?" ("+format+")":""} — parfum : ${parfum||"non précisé"}${!format&&p.contenance?", "+p.contenance:""} — ${fmt(prix*q)}`).join("\n")
+    +remisesLots(ls).map(r=>`\nTarif lot ${r.p.nom.split("(")[0].trim()} (${r.p.lot.n} pour ${fmt(r.p.lot.prix)}) : −${fmt(r.montant)}`).join("")
     +`\nSous-total : ${fmt(st)}`
     +(fr===null?"":`\nLivraison : ${fr===0?"offerte":fmt(fr)}`)
     +`\nTotal : ${fmt(st+(fr||0))}`;
