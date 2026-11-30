@@ -430,7 +430,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 <footer id="contact">
   <div class="wrap cols">
     <div><strong style="color:var(--ink)" data-t="nom">Les Petites Senteurs de Florence</strong><br><span data-t="lieu">Atelier en Provence</span><br><span id="contactMail"></span><br><span id="reseaux"></span></div>
-    <div data-t="infos_commande">Commandes : retrait à l'atelier ou envoi postal. Florence confirme chaque commande sous 24 h.</div>
+    <div data-t="infos_commande">Commandes : retrait à l'atelier ou envoi Mondial Relay. Florence confirme chaque commande sous 24 h.</div>
     <div class="insta" id="insta" hidden>
       <strong style="color:var(--ink)">Suivez-nous</strong>
       <a class="insta-lien" id="instaLien" target="_blank" rel="noopener">
@@ -475,10 +475,10 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
       </div>
       <label class="f">E-mail<input id="oEmail" type="email" required autocomplete="email"></label>
       <label class="f">Réception
-        <select id="oMode"><option>Retrait à l'atelier</option><option value="Envoi postal">Envoi postal (+4,90 €)</option></select></label>
+        <select id="oMode"><option>Retrait à l'atelier</option><option value="Envoi Mondial Relay">Envoi Mondial Relay (+4,90 €)</option></select></label>
       <label class="f" id="payWrap" hidden>Paiement
         <select id="oPay"><option value="paypal">PayPal, maintenant</option><option value="retrait">Sur place, au retrait</option><option value="autre">Autre moyen (Florence me recontacte)</option></select></label>
-      <label class="f" id="addrWrap" hidden><span id="addrLabel">Adresse de livraison</span><textarea id="oAddr" rows="2" placeholder="N°, rue, code postal, ville"></textarea></label>
+      <label class="f" id="addrWrap" hidden><span id="addrLabel">Votre adresse (pour le point relais)</span><textarea id="oAddr" rows="2" placeholder="N°, rue, code postal, ville — ou le point relais Mondial Relay de votre choix"></textarea></label>
       <label class="f">Message (cadeau, étiquette personnalisée…)<textarea id="oMsg" rows="2"></textarea></label>
       <div class="cktotal"><span>Total à régler</span><span id="ckTotal"></span></div>
       <button class="btn primary" type="submit" id="sendBtn">Envoyer ma commande</button>
@@ -561,7 +561,7 @@ const CONFIG = {
   FORMSPREE_ID: "mdeekkja",
   EMAIL: "florence@lespetitessenteurs.fr",
   QTE_MAX: 20,
-  FRAIS_LIVRAISON: 4.90,     // envoi postal, tarif unique (modifiable dans Textes : frais_livraison)
+  FRAIS_LIVRAISON: 4.90,     // envoi Mondial Relay, tarif unique (modifiable dans Textes : frais_livraison)
   LIVRAISON_OFFERTE: 0       // 0 = jamais offerte ; sinon offerte dès ce montant (Textes : livraison_offerte_des)
 };
 /* ======================================================= */
@@ -764,7 +764,7 @@ function lignes(){
 }
 function sousTotal(){ return lignes().reduce((s,l)=>s+l.q*l.prix,0) }
 function fraisLivraison(st){
-  if(!/Envoi postal/.test($("#oMode").value)) return null;          // retrait : pas de frais
+  if(!/^Envoi/.test($("#oMode").value)) return null;          // retrait : pas de frais
   return CONFIG.LIVRAISON_OFFERTE>0 && st>=CONFIG.LIVRAISON_OFFERTE ? 0 : CONFIG.FRAIS_LIVRAISON;
 }
 function rendrePanier(){
@@ -816,7 +816,7 @@ $("#oMode").addEventListener("change",e=>{ const v=e.target.value;
   const sp=$("#oPay").querySelector('[value="retrait"]'); sp.hidden=!v.startsWith("Retrait");
   if(sp.hidden && $("#oPay").value==="retrait") $("#oPay").value="paypal";
   $("#addrWrap").hidden = v.startsWith("Retrait");
-  $("#addrLabel").textContent = estLivraison13(v) ? "Adresse de livraison (Roquevaire et alentours)" : "Adresse de livraison";
+  $("#addrLabel").textContent = "Votre adresse (pour le point relais)";
   rendrePanier(); });
 $("#orderForm").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -824,10 +824,10 @@ $("#orderForm").addEventListener("submit",async e=>{
   if(!nom||!/^\S+@\S+\.\S+$/.test(mail)){ res.innerHTML=`<div class="msg err">Indiquez votre nom et une adresse e-mail valide pour que Florence puisse vous répondre.</div>`; return }
   if(!lignes().length) return;
   const mode=$("#oMode").value, adr=$("#oAddr").value.trim();
-  if(!mode.startsWith("Retrait") && !adr){ res.innerHTML=`<div class="msg err">Indiquez l'adresse de livraison.</div>`; return }
+  if(!mode.startsWith("Retrait") && !adr){ res.innerHTML=`<div class="msg err">Indiquez votre adresse ou le point relais souhaité.</div>`; return }
   // Lien PayPal.me avec le montant (frais d'envoi compris)
   const totalCmd=sousTotal()+(fraisLivraison(sousTotal())||0);
-  const postal=/Envoi postal/.test(mode);
+  const postal=/^Envoi/.test(mode);
   const choixPay = CONFIG.PAYPAL ? $("#oPay").value : "autre";
   const lienPaypal = choixPay==="paypal" ? `https://www.paypal.com/paypalme/${CONFIG.PAYPAL}/${totalCmd.toFixed(2)}EUR` : "";
   // N° de commande : repère pour Florence et le client (e-mail et confirmation)
@@ -965,7 +965,7 @@ async function chargerTextes(){
     if(T.paypal) CONFIG.PAYPAL=String(T.paypal).trim().replace(/^.*paypal(\.me|\.com\/paypalme)\//i,"").replace(/[\/?#].*$/,"");
     if(T.frais_livraison && !isNaN(num(T.frais_livraison))) CONFIG.FRAIS_LIVRAISON=num(T.frais_livraison);
     CONFIG.LIVRAISON_OFFERTE = num(T.livraison_offerte_des)>0 ? num(T.livraison_offerte_des) : 0;
-    { const o=$('#oMode option[value="Envoi postal"]'); if(o) o.textContent=`Envoi postal (+${fmt(CONFIG.FRAIS_LIVRAISON)})`; }
+    { const o=$('#oMode option[value="Envoi Mondial Relay"]'); if(o) o.textContent=`Envoi Mondial Relay (+${fmt(CONFIG.FRAIS_LIVRAISON)})`; }
     rendrePanier();
     const fab=$("#chatFab");
     /* Tawk.to : coller dans "tawk" le code fourni par tawk.to (ou juste son adresse embed.tawk.to/…/…) */
