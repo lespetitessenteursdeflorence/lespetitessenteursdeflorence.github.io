@@ -364,7 +364,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
         <h2 id="alNom"></h2>
         <div class="notes" id="alNotes"></div>
         <p class="txt" id="alDesc"></p>
-        <a class="btn primary" href="#boutique" id="alBtn">Commander dans ce parfum</a>
+        <a class="btn primary" href="#boutique" id="alBtn">Découvrir nos bougies</a>
       </div>
       <div class="ill" id="alIll" aria-hidden="true"></div>
     </div></div>
@@ -691,7 +691,7 @@ function voir(id){
       ${p.options.length?`<label class="f choix">Format
         <select id="choixFormat">${p.options.map(o=>`<option value="${esc(o.label)}">${esc(o.label)} — ${fmt(o.prix)}</option>`).join("")}</select></label>`:""}
       ${auChoix()?`<div class="f choix"><span>Parfums et quantités</span>
-        <div class="pqlist" id="pqList">${parfums.map(x=>{ const n=parfumVedette&&norm(x.nom)===norm(parfumVedette)&&window.__vedetteChoisie?1:0; return `
+        <div class="pqlist" id="pqList">${parfums.map(x=>{ const n=0; return `
           <div class="pq${n?" on":""}" data-pn="${esc(x.nom)}">
             <div class="pqn">${esc(x.nom)}${x.notes||x.description?`<small>${esc(x.notes||x.description)}</small>`:""}</div>
             <div class="qty"><button type="button" data-pq="-1" aria-label="Retirer un ${esc(x.nom)}">−</button><span>${n}</span><button type="button" data-pq="1" aria-label="Ajouter un ${esc(x.nom)}">+</button></div>
@@ -1012,7 +1012,7 @@ async function chargerParfums(){
 
 /* ---------- Parfum de la semaine ----------
    Onglet Parfums : la case « à la une » cochée désigne le parfum mis en avant.
-   Rien de coché → le site en choisit un chaque lundi, à tour de rôle parmi les parfums disponibles.
+   Rien de coché → pas de bandeau.
    Colonne « illustration » (facultative) : une photo remplace le dessin. */
 let parfumVedette="";
 const OUI = v => /^(true|vrai|oui|yes|x|1)$/i.test(String(v||"").trim());
@@ -1036,14 +1036,13 @@ function illustrationFamille(f){
 function rendreALaUne(rows){
   const sec=$("#alaune"); if(!sec) return;
   if(!parfums.length){ sec.hidden=true; return }
-  let p=parfums.find(x=>OUI(x["a la une"]));
-  if(!p){ const semaine=Math.floor((Date.now()/864e5+3)/7); p=parfums[semaine%parfums.length] }   // change chaque lundi
+  const p=parfums.find(x=>OUI(x["a la une"]));
+  if(!p){ sec.hidden=true; return }            // rien de coché = pas de bandeau (c'est Florence qui choisit)
   parfumVedette=p.nom;
   $("#alNom").textContent=p.nom;
   $("#alNotes").textContent=[p.famille,p.notes].filter(Boolean).join(" · ");
   $("#alDesc").textContent=p.description||"";
   const photo=String(p.illustration||"").split(/[\s|,]+/).map(photoURL).filter(Boolean)[0];
-  $("#alBtn").onclick=()=>{ window.__vedetteChoisie=true };   // le parfum sera présélectionné dans la fiche de la bougie choisie
   $("#alIll").innerHTML=photo?`<img src="${esc(photo)}" alt="" loading="lazy">`:illustrationFamille(p.famille);
   sec.hidden=false;
 }
