@@ -323,7 +323,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 .alaune{padding:8px 0 4px}
 .alaune .box{background:#fbf3e6;border-radius:22px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);overflow:hidden;min-height:250px}
 .alaune .txtz{padding:30px 34px;display:flex;flex-direction:column;justify-content:center;gap:8px}
-.alaune .eb{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:#a06a1c;font-weight:600;margin:0}
+.alaune .eb{font-size:1.05rem;letter-spacing:.14em;text-transform:uppercase;color:#a06a1c;font-weight:600;margin:0}
 .alaune h2{margin:0;font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.08}
 .alaune .notes{font-size:.86rem;color:#8a6a3e;white-space:pre-line;line-height:1.5}
 .alaune.avecphoto .notes,.alaune.avecphoto p.txt{display:none}   /* la photo contient déjà notes et description */
@@ -336,7 +336,8 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 .alaune .ill img.fg{object-fit:contain}
 .alaune .ill.photo{min-height:0;overflow:hidden}
 .alaune .ill.photo img.fg{position:relative;height:auto;max-height:460px}
-@media (max-width:720px){.alaune .box{grid-template-columns:1fr}.alaune .ill{order:-1;min-height:170px}.alaune .txtz{padding:22px 22px 26px}
+@media (max-width:720px){.alaune .box{grid-template-columns:1fr}.alaune .ill{min-height:170px}.alaune .txtz{padding:24px 22px 22px;align-items:center;text-align:center}
+  .alaune .eb{font-size:1.15rem}.alaune .btn{align-self:center}.alaune .txtz p.txt{max-width:none}
   .alaune .ill.photo img.fg{max-height:75vh}}
 </style>
 
