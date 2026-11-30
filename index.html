@@ -325,12 +325,18 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
 .alaune .txtz{padding:30px 34px;display:flex;flex-direction:column;justify-content:center;gap:8px}
 .alaune .eb{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:#a06a1c;font-weight:600;margin:0}
 .alaune h2{margin:0;font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.08}
-.alaune .notes{font-size:.86rem;color:#8a6a3e}
+.alaune .notes{font-size:.86rem;color:#8a6a3e;white-space:pre-line;line-height:1.5}
+.alaune .fam{font-size:.8rem;font-weight:600;color:#a06a1c}
 .alaune .txtz p.txt{margin:2px 0 8px;line-height:1.6;max-width:52ch}
 .alaune .btn{align-self:flex-start}
 .alaune .ill{position:relative;min-height:220px}
 .alaune .ill svg,.alaune .ill img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-@media (max-width:720px){.alaune .box{grid-template-columns:1fr}.alaune .ill{order:-1;min-height:170px}.alaune .txtz{padding:22px 22px 26px}}
+.alaune .ill img.bg{filter:blur(18px) brightness(.92);transform:scale(1.15)}
+.alaune .ill img.fg{object-fit:contain}
+.alaune .ill.photo{min-height:0;overflow:hidden}
+.alaune .ill.photo img.fg{position:relative;height:auto;max-height:460px}
+@media (max-width:720px){.alaune .box{grid-template-columns:1fr}.alaune .ill{order:-1;min-height:170px}.alaune .txtz{padding:22px 22px 26px}
+  .alaune .ill.photo img.fg{max-height:75vh}}
 </style>
 
 <header>
@@ -362,6 +368,7 @@ dl.spec dt{color:var(--muted)}dl.spec dd{margin:0}
       <div class="txtz">
         <p class="eb" data-t="alaune_titre">Le parfum de la semaine</p>
         <h2 id="alNom"></h2>
+        <div class="fam" id="alFam"></div>
         <div class="notes" id="alNotes"></div>
         <p class="txt" id="alDesc"></p>
         <a class="btn primary" href="#boutique" id="alBtn">Découvrir nos bougies</a>
@@ -1040,10 +1047,12 @@ function rendreALaUne(rows){
   if(!p){ sec.hidden=true; return }            // rien de coché = pas de bandeau (c'est Florence qui choisit)
   parfumVedette=p.nom;
   $("#alNom").textContent=p.nom;
-  $("#alNotes").textContent=[p.famille,p.notes].filter(Boolean).join(" · ");
+  $("#alFam").textContent=p.famille||"";
+  $("#alNotes").textContent=String(p.notes||"").replace(/\s*·\s*/g,"\n").trim();
   $("#alDesc").textContent=p.description||"";
   const photo=String(p.illustration||"").split(/[\s|,]+/).map(photoURL).filter(Boolean)[0];
-  $("#alIll").innerHTML=photo?`<img src="${esc(photo)}" alt="" loading="lazy">`:illustrationFamille(p.famille);
+  $("#alIll").classList.toggle("photo",!!photo);
+  $("#alIll").innerHTML=photo?`<img class="bg" src="${esc(photo)}" alt=""><img class="fg" src="${esc(photo)}" alt="${esc(p.nom)}">`:illustrationFamille(p.famille);
   sec.hidden=false;
 }
 function rendreParfums(){
